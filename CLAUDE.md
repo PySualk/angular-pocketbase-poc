@@ -9,8 +9,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm start                          # Dev server at http://localhost:4200 (hot reload)
 npm run build                      # Production build to dist/
 npm run watch                      # Dev build with watch mode
-npm test                           # Run all unit tests with Vitest
+npm test                           # Run all unit tests with Vitest (no extra flags — wraps ng test)
 ng test --include src/path/to/file.spec.ts  # Run a single spec file
+
+# E2E tests (requires full stack running: docker compose up + npm start)
+npx playwright test                          # Run all E2E tests
+npx playwright test tests/foo.spec.ts        # Run a single E2E spec
+npx playwright show-report                   # Open last HTML test report
 
 # Code generation
 ng generate component <name>       # Scaffold a new standalone component
@@ -67,9 +72,17 @@ angular-pocketbase-poc/
 │   │   ├── 3_configure_smtp.js        # Configures PocketBase SMTP settings
 │   │   └── 4_seed_test_user.js        # Seeds a test user for development
 │   └── pb_data/                       # SQLite data dir (gitignored), mounted as Docker volume
+├── tests/
+│   ├── global-setup.ts                # Playwright global setup — PocketBase health check
+│   ├── helpers/
+│   │   └── create-user.ts             # Unique test user factory (one user per test via PocketBase REST API)
+│   ├── auth.spec.ts                   # E2E: login, logout, registration, guards, password reset
+│   ├── todo.spec.ts                   # E2E: CRUD, real-time sync, user isolation
+│   └── error.spec.ts                  # E2E: backend-unreachable (page.route interception)
 ├── specs/
 │   ├── 001-pocketbase-todo/           # Feature specification artifacts
-│   └── 002-user-auth/                 # Feature specification artifacts
+│   ├── 002-user-auth/                 # Feature specification artifacts
+│   └── 003-add-e2e-tests/             # Feature specification artifacts
 ├── .specify/
 │   ├── memory/constitution.md         # Project constitution (principles, ratified v1.0.0)
 │   └── templates/                     # speckit templates for spec/plan/tasks generation
@@ -225,10 +238,12 @@ Database schema changes belong in `pocketbase/pb_migrations/`. Migrations are JS
 ## Gotchas
 
 - **Docker Compose v2 image names** use `<project>_<service>` (underscore), not `<project>-<service>`. E.g., `angular-pocketbase-poc_pocketbase`. Relevant when referencing compose-built images in Tilt, scripts, etc.
+- **Docker Compose + `.env` in CI** — `docker-compose.yml` uses `env_file: - .env`; CI must run `touch .env` before `docker compose up` since `.env` is gitignored.
+- **Angular templates are inline** — No `.html` files under `src/app/` subdirs; all component templates live inside `@Component({ template: \`...\` })` in their `.ts` file.
+- **`npm test` wraps `ng test`** — Does not accept Vitest flags like `--run`. Use `npm test` only; it exits automatically after one run.
+- **PocketBase health endpoint** — `GET http://localhost:8080/api/health` → `{"code":200,"message":"API is healthy."}`. Used in `tests/global-setup.ts` and CI health check.
 
 ## Active Technologies
-- TypeScript 5.9 (test files), Angular 21.1 (app under test) + `@playwright/test` v1.58.2 (already installed), Docker Compose (PocketBase + Mailpit), GitHub Actions (003-add-e2e-tests)
-- PocketBase 0.36.4 (SQLite, via Docker Compose) — test users created/owned per test via REST API (003-add-e2e-tests)
 
 | Technology | Version | Role |
 |---|---|---|
@@ -238,9 +253,12 @@ Database schema changes belong in `pocketbase/pb_migrations/`. Migrations are JS
 | PocketBase (server) | 0.36.4 | Backend: SQLite DB + REST + SSE |
 | Tailwind CSS | v4 | Utility-first styling |
 | Vitest | ^4.0.8 | Unit test runner |
-| Docker Compose | — | PocketBase container orchestration |
+| Playwright | ^1.58.2 | E2E test runner (Chromium) |
+| Docker Compose | — | PocketBase + Mailpit container orchestration |
+| GitHub Actions | — | CI pipeline (E2E + unit tests) |
 
 ## Recent Changes
 
+- **003-add-e2e-tests**: Added Playwright E2E test suite covering auth flows, todo CRUD, real-time sync, user isolation, and backend-unreachable error state. Updated GitHub Actions pipeline to start PocketBase + Mailpit via Docker Compose before running tests. Config: Chromium-only, parallel workers, screenshot-on-failure.
 - **002-user-auth**: Added full authentication flow — `AuthService` (signals-based session), `authGuard`/`guestGuard`, `LoginComponent`, `RegisterComponent`, `ConfirmResetComponent`, user-scoped todos, and 3 new PocketBase migrations.
 - **001-pocketbase-todo**: Implemented full todo CRUD + real-time updates via PocketBase SSE. Added `PocketBaseService`, `TodoService`, `TodoListComponent`, `TodoItemComponent`, `BackendErrorComponent`, environment files, Docker Compose setup, and PocketBase migration.
