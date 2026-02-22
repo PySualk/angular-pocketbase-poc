@@ -6,17 +6,21 @@ on:
     branches: [ main, master ]
 jobs:
   test:
-    timeout-minutes: 60
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
+    - name: Start services
+      run: docker compose up -d --build
     - uses: actions/setup-node@v4
       with:
         node-version: lts/*
+    - name: Wait for PocketBase
+      run: for i in $(seq 1 15); do curl -sf http://localhost:8080/api/health && break || sleep 2; done
     - name: Install dependencies
       run: npm ci
     - name: Install Playwright Browsers
-      run: npx playwright install --with-deps
+      run: npx playwright install --with-deps chromium
     - name: Run Playwright tests
       run: npx playwright test
     - uses: actions/upload-artifact@v4
