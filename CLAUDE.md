@@ -37,10 +37,16 @@ angular-pocketbase-poc/
 │   └── app/
 │       ├── app.ts                     # Root component — loads todos, shows error on failure
 │       ├── app.config.ts              # ApplicationConfig: provideRouter, provideBrowserGlobalErrorListeners
-│       ├── app.routes.ts              # Route definitions (currently empty)
+│       ├── app.routes.ts              # Route definitions: / (authGuard), /auth/login, /auth/register, /auth/confirm-reset
 │       ├── app.css                    # Root component styles
 │       ├── app.html                   # Root component template
 │       ├── pocketbase.service.ts      # Singleton PocketBase client (reads from environment)
+│       ├── auth/
+│       │   ├── auth.service.ts        # currentUser signal, login/register/logout/password-reset
+│       │   ├── auth.guard.ts          # authGuard (requires login) + guestGuard (redirects if authed)
+│       │   ├── login/                 # LoginComponent
+│       │   ├── register/              # RegisterComponent
+│       │   └── confirm-reset/         # ConfirmResetComponent (handles email reset token)
 │       ├── error/
 │       │   └── backend-error.ts       # Full-page error screen when backend is unreachable
 │       └── todo/
@@ -52,17 +58,14 @@ angular-pocketbase-poc/
 ├── pocketbase/
 │   ├── Dockerfile                     # Alpine + PocketBase 0.36.4 binary
 │   ├── pb_migrations/
-│   │   └── 1_create_todos.js          # Auto-migration: creates 'todos' collection on first run
+│   │   ├── 1_create_todos.js          # Creates 'todos' collection
+│   │   ├── 2_add_user_auth_to_todos.js # Adds user ownership rules to 'todos'
+│   │   ├── 3_configure_smtp.js        # Configures PocketBase SMTP settings
+│   │   └── 4_seed_test_user.js        # Seeds a test user for development
 │   └── pb_data/                       # SQLite data dir (gitignored), mounted as Docker volume
 ├── specs/
-│   └── 001-pocketbase-todo/           # Feature specification artifacts
-│       ├── spec.md                    # User stories, requirements, acceptance criteria
-│       ├── plan.md                    # Implementation plan
-│       ├── tasks.md                   # Ordered task list
-│       ├── data-model.md              # PocketBase schema docs
-│       ├── quickstart.md              # Developer setup guide
-│       └── contracts/
-│           └── pocketbase-todos-api.md  # PocketBase API contract
+│   ├── 001-pocketbase-todo/           # Feature specification artifacts
+│   └── 002-user-auth/                 # Feature specification artifacts
 ├── .specify/
 │   ├── memory/constitution.md         # Project constitution (principles, ratified v1.0.0)
 │   └── templates/                     # speckit templates for spec/plan/tasks generation
@@ -85,7 +88,7 @@ This is an Angular 21 + PocketBase proof-of-concept todo application. PocketBase
 - **Standalone components only** — no NgModules. Every component uses `imports: [...]` directly in its `@Component` decorator.
 - **Signals for state** — use Angular `signal()`, `computed()`, and `effect()` for reactive state. RxJS subjects are prohibited for new state; use RxJS only where Angular APIs require it (e.g., routing).
 - **App bootstrap**: `src/main.ts` → `bootstrapApplication(App, appConfig)` where `appConfig` (`src/app/app.config.ts`) holds all root-level providers.
-- **Routes**: defined in `src/app/app.routes.ts`, provided via `provideRouter(routes)` in `appConfig`. Currently empty (single-page app).
+- **Routes**: defined in `src/app/app.routes.ts`. `/` → `TodoListComponent` (guarded by `authGuard`); `/auth/login`, `/auth/register`, `/auth/confirm-reset` guarded by `guestGuard`. All lazy-loaded via `loadComponent`.
 - **Styling**: Tailwind CSS v4 imported globally in `src/styles.css` via `@import "tailwindcss"`. PostCSS handles the build via `.postcssrc.json`. No separate Tailwind config file — v4 is zero-config.
 - **Testing**: Vitest (not Karma/Jest). Tests use Angular's `TestBed`. Spec files colocated with their implementation files.
 
@@ -109,7 +112,9 @@ This is an Angular 21 + PocketBase proof-of-concept todo application. PocketBase
 | `created`   | autodate | Set on create only       |
 | `updated`   | autodate | Set on create and update |
 
-All collection rules (list, view, create, update, delete) are open (`''` — no auth required). This is intentional for a POC showcase.
+`todos` collection rules require the requesting user to own the record (`@request.auth.id = user`). Only authenticated users can access their own todos.
+
+`users` collection is the standard PocketBase auth collection — handles registration, login, and password reset.
 
 ### Todo Interface
 
@@ -158,6 +163,11 @@ Defined in `package.json`:
   });
   ```
 - **Component testing pattern**: Import the standalone component in `TestBed.configureTestingModule({ imports: [MyComponent] })` and override services via `providers`.
+- **Auth service testing pattern**: Mock `authStore.onChange` with a spy:
+  ```typescript
+  const onChangeSpy = vi.fn().mockReturnValue(() => {});
+  { provide: PocketBaseService, useValue: { client: { authStore: { onChange: onChangeSpy, model: null } } } }
+  ```
 - **TDD is mandatory** (see Constitution below) — write the failing test first, then the minimum implementation.
 
 ## Project Constitution (v1.0.0)
@@ -209,8 +219,6 @@ Feature specs live in `specs/<feature-id>/`. The `.claude/commands/` directory c
 Database schema changes belong in `pocketbase/pb_migrations/`. Migrations are JS files using PocketBase's migration API and run automatically when the container starts. Always provide a down function (rollback) alongside the up function.
 
 ## Active Technologies
-- TypeScript 5.9 (strict mode) + Angular 21.1, PocketBase JS SDK ^0.26.8, Tailwind CSS v4, Vitest ^4.0.8 (002-user-auth)
-- PocketBase SQLite (via Docker); `localStorage` for JWT session persistence (SDK default) (002-user-auth)
 
 | Technology | Version | Role |
 |---|---|---|
@@ -224,4 +232,5 @@ Database schema changes belong in `pocketbase/pb_migrations/`. Migrations are JS
 
 ## Recent Changes
 
+- **002-user-auth**: Added full authentication flow — `AuthService` (signals-based session), `authGuard`/`guestGuard`, `LoginComponent`, `RegisterComponent`, `ConfirmResetComponent`, user-scoped todos, and 3 new PocketBase migrations.
 - **001-pocketbase-todo**: Implemented full todo CRUD + real-time updates via PocketBase SSE. Added `PocketBaseService`, `TodoService`, `TodoListComponent`, `TodoItemComponent`, `BackendErrorComponent`, environment files, Docker Compose setup, and PocketBase migration.
