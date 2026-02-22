@@ -227,6 +227,8 @@ Database schema changes belong in `pocketbase/pb_migrations/`. Migrations are JS
 - **Docker Compose v2 image names** use `<project>_<service>` (underscore), not `<project>-<service>`. E.g., `angular-pocketbase-poc_pocketbase`. Relevant when referencing compose-built images in Tilt, scripts, etc.
 
 ## Active Technologies
+- TypeScript 5.9 (test files), Angular 21.1 (app under test) + `@playwright/test` v1.58.2 (already installed), Docker Compose (PocketBase + Mailpit), GitHub Actions (003-add-e2e-tests)
+- PocketBase 0.36.4 (SQLite, via Docker Compose) — test users created/owned per test via REST API (003-add-e2e-tests)
 
 | Technology | Version | Role |
 |---|---|---|
