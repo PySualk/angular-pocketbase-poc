@@ -244,6 +244,8 @@ Database schema changes belong in `pocketbase/pb_migrations/`. Migrations are JS
 - **PocketBase health endpoint** — `GET http://localhost:8080/api/health` → `{"code":200,"message":"API is healthy."}`. Used in `tests/global-setup.ts` and CI health check.
 
 ## Active Technologies
+- TypeScript 5.9 (Angular); JavaScript (PocketBase JSVM, ES2020 subset) + PocketBase 0.36.4, `rustfs/rustfs:latest`, `minio/mc` (init container), Docker Compose v2, Til (004-pocketbase-backups)
+- N/A (infrastructure config — no new application data models) (004-pocketbase-backups)
 
 | Technology | Version | Role |
 |---|---|---|
