@@ -19,6 +19,10 @@ ng generate component <name>       # Scaffold a new standalone component
 docker compose up --build          # Start PocketBase at http://localhost:8080
 docker compose down                # Stop PocketBase (preserves data)
 docker compose down -v             # Stop PocketBase and wipe all data (clean slate)
+
+# Unified local dev (Tilt)
+tilt up                            # Start everything: PocketBase + Mailpit + Angular (Tilt UI at http://localhost:10350)
+tilt down                          # Stop all Tilt-managed resources
 ```
 
 There is no lint command configured.
@@ -217,6 +221,10 @@ Feature specs live in `specs/<feature-id>/`. The `.claude/commands/` directory c
 ### PocketBase migrations
 
 Database schema changes belong in `pocketbase/pb_migrations/`. Migrations are JS files using PocketBase's migration API and run automatically when the container starts. Always provide a down function (rollback) alongside the up function.
+
+## Gotchas
+
+- **Docker Compose v2 image names** use `<project>_<service>` (underscore), not `<project>-<service>`. E.g., `angular-pocketbase-poc_pocketbase`. Relevant when referencing compose-built images in Tilt, scripts, etc.
 
 ## Active Technologies
 
