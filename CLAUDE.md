@@ -244,6 +244,8 @@ Database schema changes belong in `pocketbase/pb_migrations/`. Migrations are JS
 - **PocketBase health endpoint** — `GET http://localhost:8080/api/health` → `{"code":200,"message":"API is healthy."}`. Used in `tests/global-setup.ts` and CI health check.
 
 ## Active Technologies
+- TypeScript 5.9 (Angular); JavaScript (PocketBase JSVM, ES2020 subset) + PocketBase 0.36.4, `rustfs/rustfs:latest`, `minio/mc` (init container), Docker Compose v2, Til (004-pocketbase-backups)
+- N/A (infrastructure config — no new application data models) (004-pocketbase-backups)
 
 | Technology | Version | Role |
 |---|---|---|
@@ -259,6 +261,7 @@ Database schema changes belong in `pocketbase/pb_migrations/`. Migrations are JS
 
 ## Recent Changes
 
+- **004-pocketbase-backups**: Added S3-compatible backup support for PocketBase driven entirely by environment variables. A `pb_hooks/configure-backups.pb.js` hook overwrites backup settings on every startup (env vars always win). Added RustFS as a local S3-compatible backup target (`rustfs/rustfs:latest`) with a `minio/mc` init container for bucket creation. Both Docker Compose and Tiltfile updated with the new services. Backup E2E tests in `tests/backup.spec.ts`. See `specs/004-pocketbase-backups/contracts/env-vars.md` for the full env var contract.
 - **003-add-e2e-tests**: Added Playwright E2E test suite covering auth flows, todo CRUD, real-time sync, user isolation, and backend-unreachable error state. Updated GitHub Actions pipeline to start PocketBase + Mailpit via Docker Compose before running tests. Config: Chromium-only, parallel workers, screenshot-on-failure.
 - **002-user-auth**: Added full authentication flow — `AuthService` (signals-based session), `authGuard`/`guestGuard`, `LoginComponent`, `RegisterComponent`, `ConfirmResetComponent`, user-scoped todos, and 3 new PocketBase migrations.
 - **001-pocketbase-todo**: Implemented full todo CRUD + real-time updates via PocketBase SSE. Added `PocketBaseService`, `TodoService`, `TodoListComponent`, `TodoItemComponent`, `BackendErrorComponent`, environment files, Docker Compose setup, and PocketBase migration.

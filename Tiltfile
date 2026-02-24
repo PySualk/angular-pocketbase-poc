@@ -31,3 +31,8 @@ dc_resource('pocketbase', labels=['backend'], links=[
 dc_resource('mailpit', labels=['backend'], links=[
     link('http://localhost:8025', 'Mailpit UI'),
 ])
+dc_resource('rustfs', labels=['backend'], links=[
+    link('http://localhost:9001/rustfs/console/index.html', 'RustFS Console'),
+    link('http://localhost:9000', 'RustFS S3 API'),
+])
+dc_resource('rustfs-init', labels=['backend'])
