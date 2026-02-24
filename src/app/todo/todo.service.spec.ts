@@ -7,6 +7,10 @@ const makeTodo = (overrides: Partial<Todo> = {}): Todo => ({
   id: 'abc',
   title: 'Test todo',
   completed: false,
+  description: '',
+  due_date: '',
+  priority: '',
+  label: '',
   created: '2026-02-19T10:00:00.000Z',
   updated: '2026-02-19T10:00:00.000Z',
   ...overrides,
@@ -69,6 +73,16 @@ describe('TodoService', () => {
       expect(service.todos().length).toBe(2);
     });
 
+    it('should fetch up to 500 records', async () => {
+      const getListFn = vi.fn().mockResolvedValue({ items: [] });
+      const api = makeCollectionApi({ getList: getListFn });
+      collectionSpy.mockReturnValue(api);
+
+      await service.load();
+
+      expect(getListFn).toHaveBeenCalledWith(1, 500, expect.any(Object));
+    });
+
     it('should throw on network error', async () => {
       const api = makeCollectionApi({ getList: vi.fn().mockRejectedValue(new Error('network error')) });
       collectionSpy.mockReturnValue(api);
@@ -78,27 +92,53 @@ describe('TodoService', () => {
   });
 
   describe('create()', () => {
-    it('should call pb.collection("todos").create() with title, completed false, and owner', async () => {
+    it('should call pb.collection("todos").create() with all fields including defaults', async () => {
       const createFn = vi.fn().mockResolvedValue(makeTodo({ title: 'New todo' }));
       const api = makeCollectionApi({ create: createFn });
       collectionSpy.mockReturnValue(api);
 
-      await service.create('New todo');
+      await service.create({ title: 'New todo' });
 
       expect(collectionSpy).toHaveBeenCalledWith('todos');
-      expect(createFn).toHaveBeenCalledWith({ title: 'New todo', completed: false, owner: 'user1' });
+      expect(createFn).toHaveBeenCalledWith({
+        title: 'New todo',
+        completed: false,
+        owner: 'user1',
+        description: '',
+        due_date: '',
+        priority: '',
+        label: '',
+      });
+    });
+
+    it('should pass optional fields when provided', async () => {
+      const createFn = vi.fn().mockResolvedValue(makeTodo());
+      const api = makeCollectionApi({ create: createFn });
+      collectionSpy.mockReturnValue(api);
+
+      await service.create({ title: 'Buy milk', description: 'Organic', due_date: '2026-03-01', priority: 'high', label: 'lbl1' });
+
+      expect(createFn).toHaveBeenCalledWith({
+        title: 'Buy milk',
+        completed: false,
+        owner: 'user1',
+        description: 'Organic',
+        due_date: '2026-03-01',
+        priority: 'high',
+        label: 'lbl1',
+      });
     });
 
     it('should throw when title is empty', async () => {
-      await expect(service.create('')).rejects.toThrow();
+      await expect(service.create({ title: '' })).rejects.toThrow();
     });
 
     it('should throw when title is whitespace only', async () => {
-      await expect(service.create('   ')).rejects.toThrow();
+      await expect(service.create({ title: '   ' })).rejects.toThrow();
     });
 
     it('should throw when title exceeds 200 chars', async () => {
-      await expect(service.create('a'.repeat(201))).rejects.toThrow();
+      await expect(service.create({ title: 'a'.repeat(201) })).rejects.toThrow();
     });
 
     it('should trim title before creating', async () => {
@@ -106,9 +146,11 @@ describe('TodoService', () => {
       const api = makeCollectionApi({ create: createFn });
       collectionSpy.mockReturnValue(api);
 
-      await service.create('  Buy milk  ');
+      await service.create({ title: '  Buy milk  ' });
 
-      expect(createFn).toHaveBeenCalledWith({ title: 'Buy milk', completed: false, owner: 'user1' });
+      expect(createFn).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Buy milk' }),
+      );
     });
   });
 

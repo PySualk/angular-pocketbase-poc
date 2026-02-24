@@ -58,11 +58,17 @@ angular-pocketbase-poc/
 │       │   └── confirm-reset/         # ConfirmResetComponent (handles email reset token)
 │       ├── error/
 │       │   └── backend-error.ts       # Full-page error screen when backend is unreachable
+│       ├── label/
+│       │   ├── label.ts               # Label interface: { id, name, colour, created, updated }
+│       │   ├── label.service.ts       # LabelService — CRUD for labels collection
+│       │   └── label.service.spec.ts  # Vitest spec for LabelService
 │       └── todo/
-│           ├── todo.ts                # Todo interface: { id, title, completed, created, updated }
+│           ├── todo.ts                # Todo interface (extended) + ActiveView type
 │           ├── todo.service.ts        # CRUD + realtime SSE subscription via PocketBase
-│           ├── todo-list.ts           # TodoListComponent — form + list, signals-driven
-│           ├── todo-item.ts           # TodoItemComponent — single row with toggle/delete
+│           ├── todo-list.ts           # TodoListComponent — two-panel dashboard layout
+│           ├── todo-item.ts           # TodoItemComponent — task row with priority/date/label display
+│           ├── sidebar.ts             # SidebarComponent — nav links + project labels
+│           ├── task-modal.ts          # TaskModalComponent — rich task creation form
 │           └── *.spec.ts              # Vitest specs colocated with implementation files
 ├── pocketbase/
 │   ├── Dockerfile                     # Alpine + PocketBase 0.36.4 binary
@@ -140,8 +146,22 @@ interface Todo {
   id: string;
   title: string;
   completed: boolean;
+  description: string;
+  due_date: string;                    // YYYY-MM-DD (date-only, stored as text)
+  priority: '' | 'low' | 'medium' | 'high';
+  label: string;                       // Label record id (or '' if none)
   created: string;   // ISO 8601
   updated: string;   // ISO 8601
+}
+
+type ActiveView = 'today' | 'upcoming' | 'all' | 'completed';
+
+interface Label {
+  id: string;
+  name: string;
+  colour: string;    // CSS hex colour e.g. '#3b82f6'
+  created: string;
+  updated: string;
 }
 ```
 
@@ -246,6 +266,8 @@ Database schema changes belong in `pocketbase/pb_migrations/`. Migrations are JS
 ## Active Technologies
 - TypeScript 5.9 (Angular); JavaScript (PocketBase JSVM, ES2020 subset) + PocketBase 0.36.4, `rustfs/rustfs:latest`, `minio/mc` (init container), Docker Compose v2, Til (004-pocketbase-backups)
 - N/A (infrastructure config — no new application data models) (004-pocketbase-backups)
+- TypeScript 5.9 (Angular 21) + Angular 21, PocketBase JS SDK ^0.26.8, Tailwind CSS v4, Vitest ^4.0.8, Playwright ^1.58.2 (005-stitch-todo-redesign)
+- PocketBase 0.36.4 (SQLite) — extended with migration 5 (new `labels` collection + 4 new fields on `todos`) (005-stitch-todo-redesign)
 
 | Technology | Version | Role |
 |---|---|---|
@@ -261,6 +283,7 @@ Database schema changes belong in `pocketbase/pb_migrations/`. Migrations are JS
 
 ## Recent Changes
 
+- **005-stitch-todo-redesign**: Redesigned the todo app using Google Stitch MCP-generated UI. Replaced single-column todo list with a two-panel dashboard (sidebar + main panel). New features: sidebar view navigation (Today/Upcoming/All Tasks/Completed), task creation modal with title/description/due date/priority/label fields, inline "Add a new task" row, real-time search, priority badges, due date display, overdue indicators, and project label tags. New data model: `labels` PocketBase collection (migration 5) + 4 new `todos` fields (`description`, `due_date`, `priority`, `label`). New components: `SidebarComponent`, `TaskModalComponent`. Extended: `TodoService.create()` now takes `CreateFields` object, `TodoItemComponent` accepts optional `label` input, `LabelService` handles labels CRUD. Global styles updated with Material Symbols Outlined, Inter font, and Tailwind v4 `@theme` tokens.
 - **004-pocketbase-backups**: Added S3-compatible backup support for PocketBase driven entirely by environment variables. A `pb_hooks/configure-backups.pb.js` hook overwrites backup settings on every startup (env vars always win). Added RustFS as a local S3-compatible backup target (`rustfs/rustfs:latest`) with a `minio/mc` init container for bucket creation. Both Docker Compose and Tiltfile updated with the new services. Backup E2E tests in `tests/backup.spec.ts`. See `specs/004-pocketbase-backups/contracts/env-vars.md` for the full env var contract.
 - **003-add-e2e-tests**: Added Playwright E2E test suite covering auth flows, todo CRUD, real-time sync, user isolation, and backend-unreachable error state. Updated GitHub Actions pipeline to start PocketBase + Mailpit via Docker Compose before running tests. Config: Chromium-only, parallel workers, screenshot-on-failure.
 - **002-user-auth**: Added full authentication flow — `AuthService` (signals-based session), `authGuard`/`guestGuard`, `LoginComponent`, `RegisterComponent`, `ConfirmResetComponent`, user-scoped todos, and 3 new PocketBase migrations.
