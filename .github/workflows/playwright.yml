@@ -11,7 +11,9 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Create .env for Docker Compose
-      run: touch .env
+      run: |
+        echo "PB_SUPERUSER_EMAIL=admin@example.com" >> .env
+        echo "PB_SUPERUSER_PASSWORD=changeme1234!" >> .env
     - name: Start services
       run: docker compose up -d --build
     - uses: actions/setup-node@v4
